@@ -1,0 +1,15 @@
+{
+  "name": "writerbot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check": "wrangler deploy --dry-run",
+    "webhook": "node --env-file-if-exists=.env scripts/webhook.js"
+  },
+  "devDependencies": { "wrangler": "4.169.0" }
+}

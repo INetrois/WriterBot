@@ -1,0 +1,38 @@
+name: Deploy Cloudflare Worker
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: writerbot-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+      WORKER_URL: ${{ vars.WORKER_URL }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - name: Check deployment configuration
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$BOT_TOKEN" && test -n "$WEBHOOK_SECRET" && test -n "$WORKER_URL"
+      - name: Deploy Worker and secrets
+        run: |
+          node -e 'require("fs").writeFileSync(process.env.RUNNER_TEMP + "/writerbot-secrets.json", JSON.stringify({BOT_TOKEN:process.env.BOT_TOKEN,WEBHOOK_SECRET:process.env.WEBHOOK_SECRET}), {mode:0o600})'
+          pnpm exec wrangler deploy --secrets-file "$RUNNER_TEMP/writerbot-secrets.json"
+      - name: Connect Telegram webhook
+        run: node scripts/webhook.js
+      - name: Remove temporary secrets
+        if: always()
+        run: rm -f "$RUNNER_TEMP/writerbot-secrets.json"

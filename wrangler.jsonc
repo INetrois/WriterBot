@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "writerbot",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-04",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [{ "name": "USERS", "class_name": "UserBot" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserBot"] }],
+  "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }]
+}

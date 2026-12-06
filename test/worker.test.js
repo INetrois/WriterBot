@@ -62,6 +62,16 @@ test('network errors do not expose token and oversized files are rejected', asyn
   await assert.rejects(api.call('getMe'), (error) => !error.message.includes(token));
   await assert.rejects(api.download({ file_size: 128 * 1024 + 1 }));
 });
+test('native Worker fetch keeps the global receiver and clears its timeout', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async function () {
+    assert.equal(this, globalThis);
+    return Response.json({ ok: true, result: { id: 1 } });
+  };
+  try {
+    assert.deepEqual(await new Telegram('test').call('getMe'), { id: 1 });
+  } finally { globalThis.fetch = original; }
+});
 test('Durable Object persists photos across instances and ignores duplicate deliveries', async () => {
   const state = new Map(), calls = [];
   const ctx = {

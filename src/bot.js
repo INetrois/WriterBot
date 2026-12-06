@@ -5,16 +5,23 @@ export class TelegramError extends Error {
 }
 
 export class Telegram {
-  constructor(token, fetcher = fetch) { this.token = token; this.fetcher = fetcher; }
+  constructor(token, fetcher = globalThis.fetch.bind(globalThis)) { this.token = token; this.fetcher = fetcher; }
   async call(method, payload = {}) {
     let data;
+    const started = Date.now();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
     try {
       const response = await this.fetcher(`https://api.telegram.org/bot${this.token}/${method}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload), signal: AbortSignal.timeout(7000),
+        body: JSON.stringify(payload), signal: controller.signal,
       });
       data = await response.json();
-    } catch { throw new TelegramError('Не вдалося зв’язатися з Telegram. Перевір чат перед повтором.'); }
+    } catch (error) {
+      console.warn('Telegram transport error', method, String(error.message).replaceAll(this.token, '[hidden]'), Date.now() - started);
+      throw new TelegramError('Не вдалося зв’язатися з Telegram. Перевір чат перед повтором.');
+    } finally { clearTimeout(timer); }
+    console.info('Telegram response', method, data.error_code || 200, Date.now() - started);
     if (!data.ok) throw new TelegramError(String(data.description || 'Помилка Telegram').replaceAll(this.token, '[hidden]'), data.error_code);
     return data.result;
   }
